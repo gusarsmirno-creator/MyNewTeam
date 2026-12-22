@@ -21,8 +21,11 @@ param(
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
-$ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+$ScriptDir = $PSScriptRoot
 Set-Location $ScriptDir
+
+# Кеш моделей Whisper (faster-whisper) держим на диске X:, чтобы не заполнять C:
+$env:HF_HOME = "X:\Set\cache\huggingface"
 
 function Test-PortOpen {
     param([string]$ComputerName, [int]$Port, [int]$TimeoutMs = 2000)

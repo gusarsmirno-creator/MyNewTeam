@@ -6,7 +6,7 @@
 $ErrorActionPreference = 'Stop'
 
 # Всегда работаем из папки скрипта (она же папка проекта mindcraft)
-$ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+$ScriptDir = $PSScriptRoot
 Set-Location $ScriptDir
 
 $ApiHost  = '127.0.0.1'

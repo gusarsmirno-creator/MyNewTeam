@@ -21,14 +21,17 @@ param(
 $ErrorActionPreference = "Stop"
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
-$Root = Split-Path -Parent $MyInvocation.MyCommand.Path
+$Root = $PSScriptRoot
 Set-Location $Root
 
-$VenvPython = Join-Path $Root ".venv_voice\Scripts\python.exe"
+# Кеш моделей Whisper (faster-whisper) держим на диске X:, чтобы не заполнять C:
+$env:HF_HOME = "X:\Set\cache\huggingface"
+
+$VenvPython = Join-Path $Root "venv\Scripts\python.exe"
 
 # --- создание venv при первом запуске (или с ключом -Setup) ---
 if (-not (Test-Path $VenvPython) -or $Setup) {
-    Write-Host "Создаю виртуальное окружение .venv_voice (Python 3.12)..." -ForegroundColor Cyan
+    Write-Host "Создаю виртуальное окружение venv (Python 3.11)..." -ForegroundColor Cyan
 
     # ищем подходящий Python: 3.11 -> 3.13 -> 3.14 (на старых версиях колёса надёжнее)
     $candidates = @(
@@ -48,7 +51,7 @@ if (-not (Test-Path $VenvPython) -or $Setup) {
         exit 1
     }
 
-    & $pyExe -m venv "$Root\.venv_voice"
+    & $pyExe -m venv "$Root\venv"
     if (-not $?) { Write-Host "ОШИБКА создания venv." -ForegroundColor Red; exit 1 }
 
     Write-Host "Устанавливаю зависимости из requirements_voice.txt..." -ForegroundColor Cyan
