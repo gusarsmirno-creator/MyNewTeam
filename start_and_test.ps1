@@ -1,7 +1,8 @@
 ﻿# start_and_test.ps1 — подготовка и запуск бота QwenBro (mindcraft)
 # 1. Проверяет доступность локального API модели на 127.0.0.1:8085
-# 2. Запускает бота: node main.js --profiles ./profiles/qwen_teammate.json
-# 3. Пишет весь вывод (stdout+stderr) в bot_test.log
+# 2. Ищет порт LAN-мира у процесса javaw.exe, пишет его в settings.js
+# 3. Запускает бота: node main.js --profiles ./profiles/qwen_teammate.json
+# 4. Пишет весь вывод (stdout+stderr) в bot_test.log
 
 $ErrorActionPreference = 'Stop'
 
@@ -51,6 +52,41 @@ if (-not (Test-PortOpen -ComputerName $ApiHost -Port $ApiPort)) {
     exit 1
 }
 Write-Host 'Порт открыт, сервер отвечает на TCP-уровне.' -ForegroundColor Green
+
+# --- 1.5. Порт LAN-мира: авто-поиск у javaw.exe и запись в settings.js ---
+# Ищет слушающий локальный порт процесса javaw.exe, исключая 8080 и 8085.
+function Find-MinecraftPort {
+    try {
+        $javawPids = @(Get-Process javaw -ErrorAction SilentlyContinue).Id
+        if ($javawPids.Count -eq 0) { return $null }
+        $conn = Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue |
+            Where-Object { $javawPids -contains $_.OwningProcess -and $_.LocalPort -gt 1024 -and $_.LocalPort -ne 8080 -and $_.LocalPort -ne 8085 } |
+            Sort-Object LocalPort | Select-Object -First 1
+        if ($conn) { return [int]$conn.LocalPort }
+    } catch { }
+    return $null
+}
+
+# Обновляет значение "port" в settings.js, сохраняя UTF-8 без BOM
+function Set-SettingsPort {
+    param([int]$Port)
+    $settingsPath = Join-Path $ScriptDir 'settings.js'
+    $text = [System.IO.File]::ReadAllText($settingsPath)
+    $text = [regex]::Replace($text, '("port"\s*:\s*)-?\d+', ('${1}' + $Port), 1)
+    [System.IO.File]::WriteAllText($settingsPath, $text, (New-Object System.Text.UTF8Encoding($false)))
+}
+
+while ($true) {
+    $foundPort = Find-MinecraftPort
+    if ($foundPort -and (Test-PortOpen -ComputerName '127.0.0.1' -Port $foundPort)) {
+        Set-SettingsPort -Port $foundPort
+        Write-Host "Порт LAN-мира найден: $foundPort — записан в settings.js." -ForegroundColor Green
+        break
+    }
+    Write-Host 'LAN-МИР НЕ НАЙДЕН: процесс javaw.exe не слушает локальный порт.' -ForegroundColor Red
+    Write-Host 'Открой мир для сети в Minecraft (Esc -> Открыть для сети).' -ForegroundColor Yellow
+    Read-Host 'Когда мир открыт, нажми Enter для повторной проверки'
+}
 
 # Дополнительная HTTP-проба (best effort): некоторые серверы могут не иметь маршрута /v1/models
 try {

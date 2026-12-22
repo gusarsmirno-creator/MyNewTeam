@@ -2,7 +2,8 @@
 #
 # Что делает:
 #   1. Проверяет, что открыты сервер локальной модели (127.0.0.1:8085)
-#      и LAN-мир Minecraft (127.0.0.1:55916). Если что-то закрыто —
+#      и LAN-мир Minecraft. Порт LAN-мира ищется автоматически по процессу
+#      javaw.exe и записывается в settings.js. Если что-то закрыто —
 #      понятная подсказка на русском и ожидание Enter для перепроверки.
 #   2. Запускает бота в отдельном окне (start_and_test.ps1).
 #   3. Ждёт поднятия MindServer на порту 8080 и запускает голосовой мост
@@ -13,7 +14,7 @@
 
 param(
     [int]$ModelPort = 8085,          # порт сервера локальной модели
-    [int]$GamePort = 55916,          # порт LAN-мира Minecraft
+    [int]$GamePort = 0,              # 0 = авто-поиск порта LAN-мира у процесса javaw.exe
     [int]$MindServerPort = 8080,     # порт MindServer (mindcraft)
     [int]$MindServerTimeoutSec = 180 # сколько секунд ждать подъёма MindServer
 )
@@ -42,15 +43,44 @@ function Test-PortOpen {
     }
 }
 
+# Ищет слушающий локальный порт процесса javaw.exe (LAN-мир Minecraft),
+# исключая порты > 1024 служебные (8080 MindServer, 8085 модель).
+function Find-MinecraftPort {
+    try {
+        $javawPids = @(Get-Process javaw -ErrorAction SilentlyContinue).Id
+        if ($javawPids.Count -eq 0) { return $null }
+        $conn = Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue |
+            Where-Object { $javawPids -contains $_.OwningProcess -and $_.LocalPort -gt 1024 -and $_.LocalPort -ne 8080 -and $_.LocalPort -ne 8085 } |
+            Sort-Object LocalPort | Select-Object -First 1
+        if ($conn) { return [int]$conn.LocalPort }
+    } catch { }
+    return $null
+}
+
+# Обновляет значение "port" в settings.js, сохраняя UTF-8 без BOM
+function Set-SettingsPort {
+    param([int]$Port)
+    $settingsPath = Join-Path $ScriptDir 'settings.js'
+    $text = [System.IO.File]::ReadAllText($settingsPath)
+    $text = [regex]::Replace($text, '("port"\s*:\s*)-?\d+', ('${1}' + $Port), 1)
+    [System.IO.File]::WriteAllText($settingsPath, $text, (New-Object System.Text.UTF8Encoding($false)))
+}
+
 Write-Host '=== QwenBro: запуск в один клик ===' -ForegroundColor Cyan
 
-# --- Шаг 1. Сервер модели и LAN-мир должны быть открыты ---
+# --- Шаг 1. Сервер модели и LAN-мир (порт ищется автоматически) ---
 while ($true) {
     $modelOk = Test-PortOpen -ComputerName '127.0.0.1' -Port $ModelPort
-    $gameOk  = Test-PortOpen -ComputerName '127.0.0.1' -Port $GamePort
+
+    $foundPort = if ($GamePort -gt 0) { $GamePort } else { Find-MinecraftPort }
+    $gameOk = $foundPort -and (Test-PortOpen -ComputerName '127.0.0.1' -Port $foundPort)
 
     if ($modelOk -and $gameOk) {
-        Write-Host "Сервер модели (порт $ModelPort) и LAN-мир (порт $GamePort) доступны." -ForegroundColor Green
+        Write-Host "Сервер модели (порт $ModelPort) и LAN-мир (порт $foundPort) доступны." -ForegroundColor Green
+        if ($GamePort -le 0) {
+            Set-SettingsPort -Port $foundPort
+            Write-Host "Порт LAN-мира записан в settings.js." -ForegroundColor Green
+        }
         break
     }
 
@@ -59,8 +89,8 @@ while ($true) {
         Write-Host 'Запусти локальный сервер модели (llama.cpp / LM Studio / vLLM) на порту 8085.' -ForegroundColor Yellow
     }
     if (-not $gameOk) {
-        Write-Host "LAN-МИР НЕ ОТКРЫТ: 127.0.0.1:$GamePort закрыт." -ForegroundColor Red
-        Write-Host "Открой Minecraft: одиночный мир -> ESC -> 'Открыть для сети' (порт должен быть $GamePort)." -ForegroundColor Yellow
+        Write-Host 'LAN-МИР НЕ НАЙДЕН: процесс javaw.exe не слушает локальный порт.' -ForegroundColor Red
+        Write-Host 'Открой мир для сети в Minecraft (Esc -> Открыть для сети).' -ForegroundColor Yellow
     }
     Read-Host 'Когда всё готово, нажми Enter для повторной проверки'
 }
