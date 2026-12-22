@@ -26,10 +26,10 @@ export function initCompanion(agent) {
         let best = null, bestD = Infinity;
         for (const p of Object.values(bot.players)) {
             if (!p.entity) continue;
-            const d = bot.entity.position.distanceSq(p.entity.position);
+            const d = bot.entity.position.distanceTo(p.entity.position);
             if (d < bestD) { bestD = d; best = p; }
         }
-        return best && bestD < 400 ? best : null;
+        return best && bestD < 20 ? best : null;
     };
 
     // 1) Игроку больно или горит — реплика и подойти ближе
@@ -91,7 +91,7 @@ export function initCompanion(agent) {
         const now = Date.now();
         if (now - lastCover < 15000) return;
         const threat = bot.nearestEntity((e) => e.type === 'mob' && isHostile(e)
-            && bot.entity.position.distanceSq(e.position) < 400);
+            && bot.entity.position.distanceTo(e.position) < 20);
         if (!threat) return;
         lastCover = now;
         (async () => {
