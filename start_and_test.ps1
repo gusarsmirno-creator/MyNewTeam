@@ -54,17 +54,26 @@ if (-not (Test-PortOpen -ComputerName $ApiHost -Port $ApiPort)) {
 Write-Host 'Порт открыт, сервер отвечает на TCP-уровне.' -ForegroundColor Green
 
 # --- 1.5. Порт LAN-мира: авто-поиск у java/javaw и запись в settings.js ---
-# Ищет слушающий локальный порт процессов java/javaw на любом локальном адресе,
+# Ищет слушающий локальный порт процессов java/javaw через netstat -ano,
 # исключая 8080 и 8085.
 function Find-MinecraftPort {
     try {
-        $javaPids = @(Get-Process java, javaw -ErrorAction SilentlyContinue).Id
+        $javaPids = @(Get-Process -Name java, javaw -ErrorAction SilentlyContinue).Id
         if ($javaPids.Count -eq 0) { return $null }
-        $localAddrs = @('0.0.0.0', '::', '127.0.0.1')
-        $conn = Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue |
-            Where-Object { $javaPids -contains $_.OwningProcess -and $_.LocalPort -gt 1024 -and $localAddrs -contains $_.LocalAddress -and $_.LocalPort -ne 8080 -and $_.LocalPort -ne 8085 } |
-            Sort-Object LocalPort | Select-Object -First 1
-        if ($conn) { return [int]$conn.LocalPort }
+        foreach ($line in (& netstat -ano 2>$null)) {
+            $f = $line -split '\s+' | Where-Object { $_ }
+            if ($f.Count -lt 5 -or $f[3] -ne 'LISTENING') { continue }
+            $ownerPid = 0
+            if (-not [int]::TryParse($f[4], [ref]$ownerPid)) { continue }
+            if ($javaPids -notcontains $ownerPid) { continue }
+            # порт — всё после последнего двоеточия: работает для 0.0.0.0:PORT, [::]:PORT и 127.0.0.1:PORT
+            $addr = $f[1]
+            $idx = $addr.LastIndexOf(':')
+            if ($idx -lt 0) { continue }
+            $port = 0
+            if (-not [int]::TryParse($addr.Substring($idx + 1), [ref]$port)) { continue }
+            if ($port -gt 1024 -and $port -ne 8080 -and $port -ne 8085) { return $port }
+        }
     } catch { }
     return $null
 }
