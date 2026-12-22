@@ -31,3 +31,12 @@ src/mindcraft-py/__pycache__/
 scratch/
 bots/firehose*.jsonl
 sessions/
+
+# локальные артефакты запуска и голосового моста (не для репозитория)
+bot_test.log
+venv/
+.venv/
+.venv_voice/
+__pycache__/
+*.mp3
+*.wav

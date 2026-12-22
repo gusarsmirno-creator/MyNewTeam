@@ -1,0 +1,23 @@
+# Зависимости голосового моста voice_bridge.py
+# Установка: pip install -r requirements_voice.txt
+# (рекомендуется Python 3.11-3.12 в отдельном venv; на 3.14 колёса могут отсутствовать)
+
+# Запись с микрофона
+sounddevice>=0.4.6
+numpy>=1.26
+
+# Горячие клавиши (удержание клавиши записи)
+keyboard>=0.13.5
+
+# Распознавание речи (модель small скачается при первом запуске, ~460 МБ)
+faster-whisper>=1.0.0
+
+# Соединение с MindServer (socket.io)
+python-socketio[client]>=5.11
+
+# Синтез речи (голос ru-RU-DmitryNeural; при сбое — офлайн-голос Windows)
+edge-tts>=6.1
+pyttsx3>=2.90
+
+# Воспроизведение ответов
+pygame>=2.5
