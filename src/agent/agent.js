@@ -6,6 +6,7 @@ import { initModes } from './modes.js';
 import { initBot } from '../utils/mcdata.js';
 import { watchAggro, isHostile } from './library/mobs.js';
 import { installReflexes } from './reflexes.js';
+import { initCompanion } from './companion.js';
 import { containsLegacyCommand, parseLegacyCommand, parseCommandBlock, formatCommand, commandExists, executeCommand, isAction, blacklistCommands } from './commands/index.js';
 import { ActionManager } from './action_manager.js';
 import { SelfPrompter } from './self_prompter.js';
@@ -127,6 +128,7 @@ export class Agent {
               
                 this._setupEventHandlers(save_data, init_message, note);
                 this.startEvents();
+                initCompanion(this);
               
                 await new Promise((resolve) => setTimeout(resolve, 10000));
 
