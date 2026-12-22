@@ -1,5 +1,6 @@
 import { Vec3 } from 'vec3';
-import { GoalNear } from 'mineflayer-pathfinder';
+import pathfinderPkg from 'mineflayer-pathfinder';
+const GoalNear = pathfinderPkg.goals?.GoalNear || pathfinderPkg.GoalNear;
 import { isHostile } from './library/mobs.js';
 
 // Лёгкие реакции напарника: живые реплики и instincts, без тяжёлой логики.
@@ -37,7 +38,8 @@ export function initCompanion(agent) {
         if (!p || !entity || entity.id !== p.entity.id) return;
         const burning = (p.entity.metadata?.[0] ?? 0) & 0x01;
         if (say(burning ? 'Осторожно, горишь! Держись!' : 'Держись, прикрываю!')) {
-            bot.pathfinder?.setGoal(new GoalNear(p.entity.position, 3, 1, 2));
+            const pos = p.entity.position;
+            bot.pathfinder?.setGoal(new GoalNear(pos.x, pos.y, pos.z, 3));
         }
     });
 
