@@ -53,14 +53,16 @@ if (-not (Test-PortOpen -ComputerName $ApiHost -Port $ApiPort)) {
 }
 Write-Host 'Порт открыт, сервер отвечает на TCP-уровне.' -ForegroundColor Green
 
-# --- 1.5. Порт LAN-мира: авто-поиск у javaw.exe и запись в settings.js ---
-# Ищет слушающий локальный порт процесса javaw.exe, исключая 8080 и 8085.
+# --- 1.5. Порт LAN-мира: авто-поиск у java/javaw и запись в settings.js ---
+# Ищет слушающий локальный порт процессов java/javaw на любом локальном адресе,
+# исключая 8080 и 8085.
 function Find-MinecraftPort {
     try {
-        $javawPids = @(Get-Process javaw -ErrorAction SilentlyContinue).Id
-        if ($javawPids.Count -eq 0) { return $null }
+        $javaPids = @(Get-Process java, javaw -ErrorAction SilentlyContinue).Id
+        if ($javaPids.Count -eq 0) { return $null }
+        $localAddrs = @('0.0.0.0', '::', '127.0.0.1')
         $conn = Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue |
-            Where-Object { $javawPids -contains $_.OwningProcess -and $_.LocalPort -gt 1024 -and $_.LocalPort -ne 8080 -and $_.LocalPort -ne 8085 } |
+            Where-Object { $javaPids -contains $_.OwningProcess -and $_.LocalPort -gt 1024 -and $localAddrs -contains $_.LocalAddress -and $_.LocalPort -ne 8080 -and $_.LocalPort -ne 8085 } |
             Sort-Object LocalPort | Select-Object -First 1
         if ($conn) { return [int]$conn.LocalPort }
     } catch { }
@@ -83,7 +85,7 @@ while ($true) {
         Write-Host "Порт LAN-мира найден: $foundPort — записан в settings.js." -ForegroundColor Green
         break
     }
-    Write-Host 'LAN-МИР НЕ НАЙДЕН: процесс javaw.exe не слушает локальный порт.' -ForegroundColor Red
+    Write-Host 'LAN-МИР НЕ НАЙДЕН: процесс java/javaw не слушает локальный порт.' -ForegroundColor Red
     Write-Host 'Открой мир для сети в Minecraft (Esc -> Открыть для сети).' -ForegroundColor Yellow
     Read-Host 'Когда мир открыт, нажми Enter для повторной проверки'
 }

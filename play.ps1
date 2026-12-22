@@ -43,14 +43,15 @@ function Test-PortOpen {
     }
 }
 
-# Ищет слушающий локальный порт процесса javaw.exe (LAN-мир Minecraft),
-# исключая порты > 1024 служебные (8080 MindServer, 8085 модель).
+# Ищет слушающий локальный порт процессов java/javaw (LAN-мир Minecraft)
+# на любом локальном адресе, исключая порты > 1024 служебные (8080 MindServer, 8085 модель).
 function Find-MinecraftPort {
     try {
-        $javawPids = @(Get-Process javaw -ErrorAction SilentlyContinue).Id
-        if ($javawPids.Count -eq 0) { return $null }
+        $javaPids = @(Get-Process java, javaw -ErrorAction SilentlyContinue).Id
+        if ($javaPids.Count -eq 0) { return $null }
+        $localAddrs = @('0.0.0.0', '::', '127.0.0.1')
         $conn = Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue |
-            Where-Object { $javawPids -contains $_.OwningProcess -and $_.LocalPort -gt 1024 -and $_.LocalPort -ne 8080 -and $_.LocalPort -ne 8085 } |
+            Where-Object { $javaPids -contains $_.OwningProcess -and $_.LocalPort -gt 1024 -and $localAddrs -contains $_.LocalAddress -and $_.LocalPort -ne 8080 -and $_.LocalPort -ne 8085 } |
             Sort-Object LocalPort | Select-Object -First 1
         if ($conn) { return [int]$conn.LocalPort }
     } catch { }
@@ -89,7 +90,7 @@ while ($true) {
         Write-Host 'Запусти локальный сервер модели (llama.cpp / LM Studio / vLLM) на порту 8085.' -ForegroundColor Yellow
     }
     if (-not $gameOk) {
-        Write-Host 'LAN-МИР НЕ НАЙДЕН: процесс javaw.exe не слушает локальный порт.' -ForegroundColor Red
+        Write-Host 'LAN-МИР НЕ НАЙДЕН: процесс java/javaw не слушает локальный порт.' -ForegroundColor Red
         Write-Host 'Открой мир для сети в Minecraft (Esc -> Открыть для сети).' -ForegroundColor Yellow
     }
     Read-Host 'Когда всё готово, нажми Enter для повторной проверки'
