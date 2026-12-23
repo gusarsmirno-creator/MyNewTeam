@@ -18,6 +18,9 @@ r"""
   - зависимости: pip install -r requirements_voice.txt;
   - при первом распознавании скачается модель Whisper (~460 МБ для "small").
 
+Выбор микрофона: список входных устройств печатается при старте;
+нужный индекс задаётся флагом --mic N (по умолчанию — MIC_DEVICE из файла).
+
 Запуск: .\start_voice.ps1  или  python voice_bridge.py --help
 Остановка: Ctrl+C (отсоединяется от MindServer, но НЕ выключает его).
 """
@@ -65,7 +68,8 @@ except ImportError:
 
 SAMPLE_RATE = 16000      # Whisper ожидает монопоток 16 кГц
 MIN_RECORD_SEC = 0.4     # короче — считаем случайным нажатием клавиши
-MIC_DEVICE = 1           # индекс выбранного микрофона (см. вывод при старте)
+MIC_DEVICE = 1           # микрофон по умолчанию; переопределяется аргументом --mic N
+                         # (полный список устройств печатается при старте)
 
 
 class VoiceBridge:
@@ -89,14 +93,41 @@ class VoiceBridge:
     # ---------- инициализация ----------
 
     def _init_microphone(self):
-        """При старте печатает название микрофона, выбранного по индексу MIC_DEVICE."""
+        """Печатает список входных устройств и подсвечивает выбранный микрофон.
+        Индекс берётся из --mic, если задан, иначе из константы MIC_DEVICE."""
+        self.mic_device = getattr(self.args, "mic", None)
+        if self.mic_device is None:
+            self.mic_device = MIC_DEVICE
         try:
-            dev = sd.query_devices(device=MIC_DEVICE, kind="input")
-            print(f"[Голосовой мост] Микрофон #{MIC_DEVICE}: {dev['name']} "
+            devices = sd.query_devices()
+            default_in = sd.default.device[0] if sd.default.device else None
+        except Exception as e:
+            print(f"[Голосовой мост] ВНИМАНИЕ: не удалось получить список устройств: {e}",
+                  flush=True)
+            devices, default_in = [], None
+        print("[Голосовой мост] Доступные входные устройства:", flush=True)
+        listed = False
+        for i, d in enumerate(devices):
+            if d.get("max_input_channels", 0) <= 0:
+                continue
+            listed = True
+            mark = ""
+            if i == self.mic_device:
+                mark = "  <-- выбран"
+            elif i == default_in:
+                mark = "  (системный по умолчанию)"
+            print(f"  #{i}: {d['name']} (входных каналов: {d['max_input_channels']}){mark}",
+                  flush=True)
+        if not listed:
+            print("  (входных устройств не найдено)", flush=True)
+        # проверяем, что выбранный индекс реально годится для записи
+        try:
+            dev = sd.query_devices(device=self.mic_device, kind="input")
+            print(f"[Голосовой мост] Микрофон #{self.mic_device}: {dev['name']} "
                   f"(входных каналов: {dev['max_input_channels']}).", flush=True)
         except Exception as e:
-            print(f"[Голосовой мост] ВНИМАНИЕ: микрофон #{MIC_DEVICE} недоступен: {e}. "
-                  f"Проверь индекс микрофона в списке устройств sounddevice.", flush=True)
+            print(f"[Голосовой мост] ВНИМАНИЕ: микрофон #{self.mic_device} недоступен: {e}. "
+                  f"Выбери другой индекс из списка выше через --mic N.", flush=True)
 
     def _init_whisper(self):
         print(f"[Голосовой мост] Загружаю модель Whisper ({self.args.model}, cpu, int8)... "
@@ -184,7 +215,7 @@ class VoiceBridge:
         try:
             self.stream = sd.InputStream(
                 samplerate=SAMPLE_RATE, channels=1, dtype="int16",
-                device=MIC_DEVICE, callback=self._audio_callback)
+                device=self.mic_device, callback=self._audio_callback)
             self.stream.start()
             return True
         except Exception as e:
@@ -447,6 +478,9 @@ def parse_args():
                    help="имя отправителя, под которым бот увидит сообщение")
     p.add_argument("--hotkey", default="v",
                    help="клавиша удержания (record-to-talk)")
+    p.add_argument("--mic", type=int, default=None,
+                   help="индекс входного устройства (микрофона) из списка при старте; "
+                        "по умолчанию — MIC_DEVICE из файла")
     p.add_argument("--model", default="small",
                    help="модель faster-whisper (tiny/base/small/medium/large-v3)")
     p.add_argument("--voice", default="ru-RU-DmitryNeural",
