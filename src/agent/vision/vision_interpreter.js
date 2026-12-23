@@ -3,6 +3,19 @@ import { Camera } from "./camera.js";
 import fs from 'fs';
 
 const VIEW_IDLE_MS = 10000; // the view's camera stops this long after the last frame was asked for
+// встроенный рендер камеры (prismarine-viewer) ронял клиент на старом протоколе 1.21.4 и ниже,
+// поэтому на таких версиях камеру не запускаем вовсе
+const CAMERA_MIN_VERSION = [1, 21, 5];
+
+function versionIsAtLeast(version, min) {
+    const parts = String(version ?? '').split('.').map(Number);
+    if (parts.length < 2 || parts.some(isNaN)) return false; // неизвестная версия — не рискуем
+    for (let i = 0; i < min.length; i++) {
+        const diff = (parts[i] ?? 0) - min[i];
+        if (diff !== 0) return diff > 0;
+    }
+    return true;
+}
 
 export class VisionInterpreter {
     constructor(agent, allow_vision) {
@@ -12,10 +25,13 @@ export class VisionInterpreter {
         this.camera = null;
         this.camera_error = null;
         this.last_view_request = 0;
+        this.camera_allowed = versionIsAtLeast(agent.bot.version, CAMERA_MIN_VERSION);
         // vision needs the camera ready whenever the model looks. otherwise it only runs while someone watches the
         // view in the MindServer page, since while rendering it takes about a core of CPU and 700 MB of memory
-        if (allow_vision)
+        if (allow_vision && this.camera_allowed)
             this.startCamera();
+        else if (allow_vision)
+            console.log(`Vision camera disabled on protocol ${agent.bot.version} (needs >= ${CAMERA_MIN_VERSION.join('.')}).`);
         this.idle_check = setInterval(() => {
             if (!this.allow_vision && this.camera && Date.now() - this.last_view_request > VIEW_IDLE_MS)
                 this.stopCamera();
@@ -23,6 +39,10 @@ export class VisionInterpreter {
     }
 
     startCamera() {
+        if (!this.camera_allowed) {
+            this.camera_error = new Error(`camera rendering is disabled on protocol ${this.agent.bot.version}`);
+            return;
+        }
         console.log('Starting camera.');
         try {
             // the view in the page is small, so it sees less far than vision does, for a quarter of the memory
@@ -61,6 +81,9 @@ export class VisionInterpreter {
     async lookAt(found) {
         if (!this.allow_vision || !this.agent.prompter.vision_model.sendVisionRequest) {
             return "Vision is disabled. Use other methods to describe the environment.";
+        }
+        if (!this.camera) {
+            return `Camera is unavailable: ${this.camera_error?.message ?? 'not started'}. Use other methods to describe the environment.`;
         }
         const bot = this.agent.bot;
         let point, what;

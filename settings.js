@@ -39,7 +39,7 @@ const settings = {
     "chat_ingame": true, // bot responses are shown in minecraft chat
     "language": "en", // translate to/from this language. Supports these language names: https://cloud.google.com/translate/docs/languages
     "max_ingame_chat_chars": 1000, // max number of characters allowed in a single in-game chat message (avoids being kicked for spam)
-    "render_bot_view": true, // show what each bot sees on the mindserver page
+    "render_bot_view": false, // show what each bot sees on the mindserver page. выключено: встроенный рендер камеры ронял клиент на старых протоколах
 
     "allow_insecure_coding": true, // allows newAction command and model can write/run code on your computer. enable at own risk
     "allow_vision": true, // allows vision model to interpret screenshots as inputs
