@@ -65,6 +65,7 @@ except ImportError:
 
 SAMPLE_RATE = 16000      # Whisper ожидает монопоток 16 кГц
 MIN_RECORD_SEC = 0.4     # короче — считаем случайным нажатием клавиши
+MIC_DEVICE = 1           # индекс выбранного микрофона (см. вывод при старте)
 
 
 class VoiceBridge:
@@ -80,11 +81,22 @@ class VoiceBridge:
         self.tts_ready = False
         self.pygame = None
 
+        self._init_microphone()
         self._init_whisper()
         self._init_socket()
         self._init_audio_playback()
 
     # ---------- инициализация ----------
+
+    def _init_microphone(self):
+        """При старте печатает название микрофона, выбранного по индексу MIC_DEVICE."""
+        try:
+            dev = sd.query_devices(device=MIC_DEVICE, kind="input")
+            print(f"[Голосовой мост] Микрофон #{MIC_DEVICE}: {dev['name']} "
+                  f"(входных каналов: {dev['max_input_channels']}).", flush=True)
+        except Exception as e:
+            print(f"[Голосовой мост] ВНИМАНИЕ: микрофон #{MIC_DEVICE} недоступен: {e}. "
+                  f"Проверь индекс микрофона в списке устройств sounddevice.", flush=True)
 
     def _init_whisper(self):
         print(f"[Голосовой мост] Загружаю модель Whisper ({self.args.model}, cpu, int8)... "
@@ -172,7 +184,7 @@ class VoiceBridge:
         try:
             self.stream = sd.InputStream(
                 samplerate=SAMPLE_RATE, channels=1, dtype="int16",
-                callback=self._audio_callback)
+                device=MIC_DEVICE, callback=self._audio_callback)
             self.stream.start()
             return True
         except Exception as e:
