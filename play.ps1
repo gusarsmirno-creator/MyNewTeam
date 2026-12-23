@@ -43,6 +43,24 @@ function Test-PortOpen {
     }
 }
 
+# Быстрая TCP-проверка MindServer: он биндится на 'localhost', что на Windows
+# может оказаться IPv6-адресом ::1, поэтому проверяем оба лупбэка (127.0.0.1 и ::1).
+# TcpClient(host, port) подключается синхронно; на закрытом лупбэк-порту
+# отказ приходит за ~1-2 секунды, так что цикл опроса остаётся отзывчивым.
+function Test-LoopbackPort {
+    param([int]$Port)
+    foreach ($addr in @('127.0.0.1', '::1')) {
+        try {
+            $client = New-Object System.Net.Sockets.TcpClient($addr, $Port)
+            $client.Close()
+            return $true
+        } catch {
+            # на этом адресе порт не слушают — пробуем следующий
+        }
+    }
+    return $false
+}
+
 # Ищет слушающий локальный порт процессов java/javaw (LAN-мир Minecraft)
 # через netstat -ano, исключая порты > 1024 служебные (8080 MindServer, 8085 модель).
 function Find-MinecraftPort {
@@ -111,15 +129,17 @@ $botScript = Join-Path $ScriptDir 'start_and_test.ps1'
 Start-Process powershell -ArgumentList @('-NoExit', '-ExecutionPolicy', 'Bypass', '-File', ('"{0}"' -f $botScript)) -WorkingDirectory $ScriptDir
 
 # --- Шаг 3. Ожидание MindServer на порту 8080 ---
+# Быстрая TCP-проверка через TcpClient (127.0.0.1 и ::1 — MindServer может
+# слушать только IPv6-лупбэк), шаг цикла — 1 секунда.
 Write-Host "Жду MindServer на порту $MindServerPort (максимум $MindServerTimeoutSec сек)..." -ForegroundColor Cyan
 $deadline = (Get-Date).AddSeconds($MindServerTimeoutSec)
 $mindOk = $false
 while ((Get-Date) -lt $deadline) {
-    if (Test-PortOpen -ComputerName '127.0.0.1' -Port $MindServerPort -TimeoutMs 1000) {
+    if (Test-LoopbackPort -Port $MindServerPort) {
         $mindOk = $true
         break
     }
-    Start-Sleep -Seconds 2
+    Start-Sleep -Seconds 1
 }
 if ($mindOk) {
     Write-Host 'MindServer доступен.' -ForegroundColor Green
