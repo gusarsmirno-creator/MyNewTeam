@@ -3,7 +3,7 @@ import settings from '../settings.js';
 import { serverProxy } from '../mindserver_proxy.js';
 import { resolveTarget, findTarget, CHEST, FURNACE, BED, ATTACKED, VILLAGER, USED_ON, DESTINATION, LOOKED_AT, FOLLOWED } from './target.js';
 
-function runAsAction (actionFn, resume = false, timeout = -1) {
+function runAsAction (actionFn, resume = false, timeout = settings.code_timeout_mins) { // по умолчанию из settings.js; -1 = без таймаута
     let actionLabel = null;  // Will be set on first use
     
     const wrappedAction = async function (agent, ...args) {
