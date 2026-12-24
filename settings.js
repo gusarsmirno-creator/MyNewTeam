@@ -27,7 +27,7 @@ const settings = {
     ],
 
     "load_memory": false, // load memory from previous session
-    "init_message": "Установи себе цель самостоятельного выживания (!goal) и сразу начинай добывать дерево и развиваться вместе с напарником.", // sends to all on spawn
+    "init_message": "Осмотрись, коротко поприветствуй команду и сразу поставь себе цель (!goal) автономного выживания по своей роли.", // sends to all on spawn
     "only_chat_with": [], // users that the bots listen to and send general messages to. if empty it will chat publicly
 
     "speak": false,
