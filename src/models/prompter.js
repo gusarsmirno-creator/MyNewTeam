@@ -167,6 +167,14 @@ export class Prompter {
             let self_prompt = !this.agent.self_prompter.isStopped() ? `YOUR CURRENT ASSIGNED GOAL: "${this.agent.self_prompter.prompt}"\n` : '';
             prompt = prompt.replaceAll('$SELF_PROMPT', self_prompt);
         }
+        if (prompt.includes('$CAMP')) {
+            // Team «Camp» coordinates: the squad's shared base point, saved at spawn in ./bots/<Name>/camp.json
+            const camp = this.agent.camp;
+            const camp_text = camp
+                ? `Точка «Лагерь» (общая база отряда): X=${camp.x}, Y=${camp.y}, Z=${camp.z}. Все радиусы ролей и ночной сбор считай от неё. Чтобы вернуться: !goTo с target=позиция [${camp.x}, ${camp.y}, ${camp.z}].`
+                : 'Точка «Лагерь» ещё не задана: при первой возможности запомни текущие координаты из статов как «Лагерь».';
+            prompt = prompt.replaceAll('$CAMP', camp_text);
+        }
 
         // check if there are any remaining placeholders with syntax $<word>
         let remaining = prompt.match(/\$[A-Z_]+/g);

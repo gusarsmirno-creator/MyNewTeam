@@ -1,3 +1,4 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { History } from './history.js';
 import { Coder } from './coder.js';
 import { VisionInterpreter } from './vision/vision_interpreter.js';
@@ -125,7 +126,25 @@ export class Agent {
                 
                 console.log(`${this.name} spawned.`);
                 this.clearBotLogs();
-              
+
+                // Team «Camp»: save the spawn coordinates as the squad's shared base point.
+                // Stored in ./bots/<Name>/camp.json (not in history.memory — it gets overwritten by summaries on compaction).
+                const campFp = `./bots/${this.name}/camp.json`;
+                try {
+                    if (existsSync(campFp)) {
+                        this.camp = JSON.parse(readFileSync(campFp, 'utf-8'));
+                        console.log(`${this.name}: camp loaded from ${campFp}:`, this.camp);
+                    } else {
+                        const pos = this.bot.entity.position;
+                        this.camp = { x: Math.round(pos.x), y: Math.round(pos.y), z: Math.round(pos.z) };
+                        mkdirSync(`./bots/${this.name}`, { recursive: true });
+                        writeFileSync(campFp, JSON.stringify(this.camp, null, 2));
+                        console.log(`${this.name}: camp saved at spawn ${campFp}:`, this.camp);
+                    }
+                } catch (campError) {
+                    console.error(`${this.name}: camp save/load failed:`, campError);
+                }
+
                 this._setupEventHandlers(save_data, init_message, note);
                 this.startEvents();
                 initCompanion(this);
