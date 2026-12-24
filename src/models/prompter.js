@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync} from 'fs';
+import { mkdirSync, writeFileSync, readFileSync } from 'fs';
 import { Examples } from '../utils/examples.js';
 import { getCommandDocs, parseCommandBlock, parseLegacyCommand, containsLegacyCommand } from '../agent/commands/index.js';
 import { SkillLibrary } from "../agent/library/skill_library.js";
@@ -170,7 +170,12 @@ export class Prompter {
         if (prompt.includes('$CAMP')) {
             // Team «Camp»: точка сбора отряда (общая, ./bots/camp_shared.json).
             // Отряд теперь кочевой: свободно путешествует и разбивает временные лагеря.
-            const camp = this.agent.camp;
+            // Хот-перегрузка: файл перечитываем при каждом промпте, чтобы «Лагерь» можно
+            // было перенести без перезапуска ботов. Нет файла — берём значение из спавна.
+            let camp = this.agent.camp;
+            try {
+                camp = JSON.parse(readFileSync('./bots/camp_shared.json', 'utf-8'));
+            } catch { /* файла нет или он битый — остаётся кэшиемое значение */ }
             const camp_text = camp
                 ? `Точка сбора отряда «Лагерь» (общая для всего отряда): X=${camp.x}, Y=${camp.y}, Z=${camp.z}. Отряд кочует: свободно путешествуйте по миру вместе, не привязывайтесь к одному месту и не отходите от товарищей дальше ~40 блоков. Когда отряд находит удобное место для привала или вход в пещеру — разбивайте временный лагерь: общий сундук, верстак и печь; сбрасывайте туда добычу, а после зачистки округи забирайте всё и идите дальше. Ночью собирайтесь вместе — у временного лагеря или у точки «Лагерь».`
                 : 'Отряд кочует: свободно путешествуйте по миру вместе. Когда найдёте удобное место для привала или вход в пещеру — разбивайте временный лагерь (общий сундук, верстак, печь), сбрасывайте туда добычу и забирайте её перед походом дальше.';
