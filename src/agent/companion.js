@@ -3,23 +3,12 @@ import pathfinderPkg from 'mineflayer-pathfinder';
 const GoalNear = pathfinderPkg.goals?.GoalNear || pathfinderPkg.GoalNear;
 import { isHostile } from './library/mobs.js';
 
-// Лёгкие реакции напарника: живые реплики и instincts, без тяжёлой логики.
-const CHAT_COOLDOWN = 30000;   // общий кулдаун фраз: 30 секунд
-const SCAN_INTERVAL = 20000;   // поиск руды/спавнера: раз в 20 секунд
-const ORES = ['diamond_ore', 'deepslate_diamond_ore', 'emerald_ore', 'deepslate_emerald_ore', 'spawner'];
+// Тихие реакции напарника (режим максимальной производительности):
+// только полезные физические действия, без болтовни в чат.
+// Реплики про гром, ночь и находки убраны; на урон — тихо подбежать и прикрыть.
 
 export function initCompanion(agent) {
     const bot = agent.bot;
-    let lastChat = 0;
-
-    // общая фраза с кулдауном 30 секунд
-    const say = (text) => {
-        const now = Date.now();
-        if (now - lastChat < CHAT_COOLDOWN) return false;
-        lastChat = now;
-        bot.chat(text);
-        return true;
-    };
 
     // ближайший живой игрок в пределах 20 блоков
     const nearestPlayer = () => {
@@ -32,45 +21,19 @@ export function initCompanion(agent) {
         return best && bestD < 20 ? best : null;
     };
 
-    // 1) Игроку больно или горит — реплика и подойти ближе
+    // 1) Игроку больно или горит — тихо подбежать и прикрыть (без реплик, с кулдауном)
+    let lastHelp = 0;
     bot.on('entityHurt', (entity) => {
         const p = nearestPlayer();
         if (!p || !entity || entity.id !== p.entity.id) return;
-        const burning = (p.entity.metadata?.[0] ?? 0) & 0x01;
-        if (say(burning ? 'Осторожно, горишь! Держись!' : 'Держись, прикрываю!')) {
-            const pos = p.entity.position;
-            bot.pathfinder?.setGoal(new GoalNear(pos.x, pos.y, pos.z, 3));
-        }
+        const now = Date.now();
+        if (now - lastHelp < 10000) return; // не спамить сменой цели pathfinder
+        lastHelp = now;
+        const pos = p.entity.position;
+        bot.pathfinder?.setGoal(new GoalNear(pos.x, pos.y, pos.z, 3));
     });
 
-    // 2) Ночь и гроза: атмосферная реплика раз в игровой день/ночь
-    let wasNight = false, lastThunderDay = -1;
-    bot.on('timeUpdate', (time) => {
-        const night = time.isNight;
-        if (night && !wasNight) say('Темнеет, пора на базу, ношу делов!');
-        wasNight = night;
-    });
-    bot.on('weatherUpdate', (weather) => {
-        const day = bot.time?.time?.day ?? 0;
-        if (weather === 'thunder' && day !== lastThunderDay) {
-            lastThunderDay = day;
-            say('Вот это бабахнуло! Гроза прямо рядом!');
-        }
-    });
-    // 3) Поиск алмазов/изумрудов/спавнера раз в 20 секунд, без повторов
-    const seen = new Set();
-    const scan = setInterval(() => {
-        if (!bot.entity) return;
-        const found = bot.findBlock({ matching: (b) => ORES.includes(b.name), maxDistance: 12 });
-        if (!found) return;
-        const key = `${Math.floor(found.position.x)} ${Math.floor(found.position.y)} ${Math.floor(found.position.z)}`;
-        if (seen.has(key)) return;
-        seen.add(key);
-        if (found.name === 'spawner') say('Нашёл спавнер! Это очень ценно, го изучать!');
-        else if (found.name.includes('emerald')) say('Ого, изумруды! Прямо под ногами!');
-        else say('Алмазы!_go за ними, это наш джекпот!');
-    }, SCAN_INTERVAL);
-    // 4) Язык тела: присел 3 раза за 4 секунды — бот приседает в ответ
+    // 2) Язык тела: присел 3 раза за 4 секунды — бот приседает в ответ
     let crouchTimes = [];
     const mimic = setInterval(() => {
         const p = nearestPlayer();
@@ -84,7 +47,8 @@ export function initCompanion(agent) {
         bot.setControlState('sneak', true);
         setTimeout(() => bot.setControlState('sneak', false), 1200);
     }, 400);
-    // 5) Тактика: HP ниже 10 в бою — стена из 2 блоков впереди и перекус
+
+    // 3) Тактика: HP ниже 10 в бою — стена из 2 блоков впереди и перекус
     let lastCover = 0;
     bot.on('health', () => {
         if (bot.health >= 10 || bot.health <= 0) return;
@@ -118,5 +82,5 @@ export function initCompanion(agent) {
     });
 
     // чистка таймеров при отключении
-    bot.once('end', () => { clearInterval(scan); clearInterval(mimic); });
+    bot.once('end', () => clearInterval(mimic));
 }

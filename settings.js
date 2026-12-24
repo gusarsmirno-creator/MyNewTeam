@@ -27,7 +27,7 @@ const settings = {
     ],
 
     "load_memory": false, // load memory from previous session
-    "init_message": "Осмотрись, коротко поприветствуй команду и сразу поставь себе цель (!goal) автономного выживания по своей роли.", // sends to all on spawn
+    "init_message": "Осмотрись, сразу поставь себе цель (!goal) автономного выживания по своей роли и далее действуй только блоками команд, без болтовни.", // sends to all on spawn
     "only_chat_with": [], // users that the bots listen to and send general messages to. if empty it will chat publicly
 
     "speak": false,
@@ -52,7 +52,7 @@ const settings = {
     "num_examples": 2, // number of examples to give to the model
     "max_commands": -1, // max number of commands that can be used in consecutive responses. -1 for no limit
     "show_command_syntax": "full", // "full", "shortened", or "none"
-    "narrate_behavior": true, // chat simple automatic actions ('Picking up item!')
+    "narrate_behavior": false, // тихий режим: не транслировать автоматические действия ('Picking up item!') в чат; behavior_log ведётся как раньше
 
     "listen_cooldown": 1000, // ms to wait after a player's message before answering, so messages sent in a row are answered together. 0 to answer each at once
     "bot_view_distance": 8, // chunks around a bot that it asks the server for (the server's view-distance caps it). 0 for mineflayer's default, 12
