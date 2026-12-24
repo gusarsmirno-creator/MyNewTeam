@@ -45,9 +45,9 @@ const settings = {
     "allow_vision": true, // allows vision model to interpret screenshots as inputs
     "blocked_actions" : [], // commands to disable and remove from docs. Ex: ["!setMode"]
     "code_timeout_mins": 10, // minutes code is allowed to run. -1 for no timeout
-    "relevant_docs_count": 5, // number of relevant code function docs to select for prompting. -1 for all
+    "relevant_docs_count": 2, // number of relevant code function docs to select for prompting. -1 for all. уменьшено с 5 до 2: экономия контекста
 
-    "max_messages": 10, // max number of messages to keep in context. уменьшено с 30 до 10: тихий командный режим, длинная история не нужна, экономия токенов
+    "max_messages": 6, // max number of messages to keep in context. уменьшено с 30 до 10, затем до 6: тихий командный режим, длинная история не нужна, экономия RAM/токенов
     "max_memory_chars": 4000, // length the agent is asked to keep its memory summary under. it is cut off at 1.5 times this
     "num_examples": 1, // number of examples to give to the model. уменьшено с 2 до 1: экономия контекста (примеры вставляются в обе секции промпта)
     "max_commands": -1, // max number of commands that can be used in consecutive responses. -1 for no limit
