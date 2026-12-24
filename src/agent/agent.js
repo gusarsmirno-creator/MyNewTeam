@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { History } from './history.js';
 import { Coder } from './coder.js';
 import { VisionInterpreter } from './vision/vision_interpreter.js';
@@ -127,19 +127,26 @@ export class Agent {
                 console.log(`${this.name} spawned.`);
                 this.clearBotLogs();
 
-                // Team «Camp»: save the spawn coordinates as the squad's shared base point.
-                // Stored in ./bots/<Name>/camp.json (not in history.memory — it gets overwritten by summaries on compaction).
-                const campFp = `./bots/${this.name}/camp.json`;
+                // Team «Camp»: the squad's SINGLE shared base point.
+                // The first bot to spawn creates ./bots/camp_shared.json (atomic 'wx' write — no race
+                // when several bots spawn at the same moment), the others read it.
+                // Not kept in history.memory — summaries overwrite it on compaction.
+                const campFp = './bots/camp_shared.json';
                 try {
-                    if (existsSync(campFp)) {
-                        this.camp = JSON.parse(readFileSync(campFp, 'utf-8'));
-                        console.log(`${this.name}: camp loaded from ${campFp}:`, this.camp);
-                    } else {
-                        const pos = this.bot.entity.position;
-                        this.camp = { x: Math.round(pos.x), y: Math.round(pos.y), z: Math.round(pos.z) };
-                        mkdirSync(`./bots/${this.name}`, { recursive: true });
-                        writeFileSync(campFp, JSON.stringify(this.camp, null, 2));
-                        console.log(`${this.name}: camp saved at spawn ${campFp}:`, this.camp);
+                    mkdirSync('./bots', { recursive: true });
+                    const pos = this.bot.entity.position;
+                    const camp = { x: Math.round(pos.x), y: Math.round(pos.y), z: Math.round(pos.z) };
+                    try {
+                        writeFileSync(campFp, JSON.stringify(camp, null, 2), { flag: 'wx' });
+                        this.camp = camp;
+                        console.log(`${this.name}: shared camp created at ${campFp}:`, camp);
+                    } catch (campWriteError) {
+                        if (campWriteError.code === 'EEXIST') {
+                            this.camp = JSON.parse(readFileSync(campFp, 'utf-8'));
+                            console.log(`${this.name}: shared camp loaded from ${campFp}:`, this.camp);
+                        } else {
+                            throw campWriteError;
+                        }
                     }
                 } catch (campError) {
                     console.error(`${this.name}: camp save/load failed:`, campError);

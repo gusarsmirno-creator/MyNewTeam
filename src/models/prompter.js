@@ -171,7 +171,7 @@ export class Prompter {
             // Team «Camp» coordinates: the squad's shared base point, saved at spawn in ./bots/<Name>/camp.json
             const camp = this.agent.camp;
             const camp_text = camp
-                ? `Точка «Лагерь» (общая база отряда): X=${camp.x}, Y=${camp.y}, Z=${camp.z}. Все радиусы ролей и ночной сбор считай от неё. Чтобы вернуться: !goTo с target=позиция [${camp.x}, ${camp.y}, ${camp.z}].`
+                ? `Точка «Лагерь» (ЕДИНАЯ общая база всего отряда): X=${camp.x}, Y=${camp.y}, Z=${camp.z}. Все радиусы ролей и ночной сбор считай от неё. Если ты сейчас далеко от «Лагеря» — сначала иди туда и живи при нём: !goTo с target=позиция [${camp.x}, ${camp.y}, ${camp.z}].`
                 : 'Точка «Лагерь» ещё не задана: при первой возможности запомни текущие координаты из статов как «Лагерь».';
             prompt = prompt.replaceAll('$CAMP', camp_text);
         }
