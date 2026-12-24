@@ -81,6 +81,33 @@ export function initCompanion(agent) {
         })().catch(() => {});
     });
 
+    // 4) Сплочённость отряда: раз в 15 секунд проверяем дистанцию до ближайшего товарища
+    // (союзный бот отряда или игрок). Если бот отбился от группы дальше 40 блоков и не занят
+    // срочным боем (рядом нет враждебных мобов) — тихо подтягиваемся к товарищу ближе
+    // блоков 12, чтобы отряд путешествовал вместе и не разбредался по всей карте.
+    // Никакого чат-спама: только смена цели pathfinder.
+    let lastCohesion = 0;
+    const cohesion = setInterval(() => {
+        if (bot.health <= 0) return;
+        // срочный бой: враждебный моб рядом — не мешаемся
+        const threat = bot.nearestEntity((e) => e.type === 'mob' && isHostile(e)
+            && bot.entity.position.distanceTo(e.position) < 16);
+        if (threat) return;
+        // ближайший товарищ: любой союзный бот отряда или игрок (кроме себя)
+        let mate = null, mateD = Infinity;
+        for (const p of Object.values(bot.players)) {
+            if (!p.entity || p.username === bot.username) continue;
+            const d = bot.entity.position.distanceTo(p.entity.position);
+            if (d < mateD) { mateD = d; mate = p; }
+        }
+        if (!mate || mateD <= 40) return; // в пределах группы — не мешаем
+        const now = Date.now();
+        if (now - lastCohesion < 20000) return; // не пересчитываем путь каждый тик
+        lastCohesion = now;
+        const pos = mate.entity.position;
+        bot.pathfinder?.setGoal(new GoalNear(pos.x, pos.y, pos.z, 12));
+    }, 15000);
+
     // чистка таймеров при отключении
-    bot.once('end', () => clearInterval(mimic));
+    bot.once('end', () => { clearInterval(mimic); clearInterval(cohesion); });
 }
